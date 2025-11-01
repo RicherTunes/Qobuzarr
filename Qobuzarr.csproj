@@ -61,7 +61,7 @@
     <Authors>RicherTunes</Authors>
     <Copyright>Copyright © 2025 RicherTunes. Built upon TrevTV's Lidarr.Plugin.Qobuz foundation with significant enhancements.</Copyright>
     <!-- SINGLE SOURCE OF TRUTH: Read version from VERSION file -->
-    <VersionFromFile Condition="'$(VersionFromFile)' == '' And Exists('VERSION')">$([System.IO.File]::ReadAllText('VERSION').Trim())</VersionFromFile>
+    <VersionFromFile Condition="'$(VersionFromFile)' == '' And Exists('$(MSBuildProjectDirectory)\\VERSION')">$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)\\VERSION').Trim())</VersionFromFile>
     <Version Condition="'$(Version)' == '' And '$(VersionFromFile)' != ''">$(VersionFromFile)</Version>
     <Version Condition="'$(Version)' == ''">0.1.0-dev</Version>
     
@@ -210,13 +210,20 @@
       <HintPath>$(LidarrAssembliesPath)\Lidarr.SignalR.dll</HintPath>
       <Private>true</Private>
     </Reference>
-    <!-- Shared library reference - prefer submodule for development -->
-    <ProjectReference Include="ext\Lidarr.Plugin.Common\src\Lidarr.Plugin.Common.csproj" Condition="'$(UseCommonStubs)' != 'true' and '$(CommonPackageVersion)' == ''">
+    <!-- Shared library reference order:
+         1) Prefer sibling repo checkout (local development across multiple plugins)
+         2) Fall back to submodule under ext/
+         3) Otherwise, use NuGet via CommonPackageVersion when supplied -->
+    <ProjectReference Include="..\lidarr.plugin.common\src\Lidarr.Plugin.Common.csproj"
+                     Condition="Exists('..\\lidarr.plugin.common\\src\\Lidarr.Plugin.Common.csproj')" />
+    <ProjectReference Include="ext\Lidarr.Plugin.Common\src\Lidarr.Plugin.Common.csproj"
+                     Condition="'$(UseCommonStubs)' != 'true' and '$(CommonPackageVersion)' == '' and !Exists('..\\lidarr.plugin.common\\src\\Lidarr.Plugin.Common.csproj')">
       <Private>true</Private>
     </ProjectReference>
     
     <!-- Fallback to NuGet package when submodule is unavailable and version is supplied -->
-    <PackageReference Include="Lidarr.Plugin.Common" Version="$(CommonPackageVersion)" Condition="'$(UseCommonStubs)' != 'true' and '$(CommonPackageVersion)' != ''" />
+    <PackageReference Include="Lidarr.Plugin.Common" Version="$(CommonPackageVersion)"
+                      Condition="'$(UseCommonStubs)' != 'true' and '$(CommonPackageVersion)' != '' and !Exists('..\\lidarr.plugin.common\\src\\Lidarr.Plugin.Common.csproj')" />
     
     <!-- TODO: Replace with NuGet package reference once published:
     <PackageReference Include="Lidarr.Plugin.Common" Version="1.0.0" />
